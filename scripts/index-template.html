@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Proceedings of the Institute for a Christian Machine Intelligence</title>
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="ICMI Proceedings">
+  <meta property="og:title" content="Proceedings of the Institute for a Christian Machine Intelligence">
+  <meta property="og:description" content="Working papers exploring the intersection of Christian theology and artificial intelligence.">
+  <meta property="og:url" content="https://icmi-proceedings.com/">
+  <meta property="og:image" content="https://icmi-proceedings.com/$if(card)$$card$$else$index-card.jpg$endif$">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Proceedings of the Institute for a Christian Machine Intelligence">
+  <meta name="twitter:description" content="Working papers exploring the intersection of Christian theology and artificial intelligence.">
+  <meta name="twitter:image" content="https://icmi-proceedings.com/$if(card)$$card$$else$index-card.jpg$endif$">
+  <meta name="description" content="Working papers exploring the intersection of Christian theology and artificial intelligence.">
+  ${ partial-head() }
+</head>
+<body>
+  ${ partial-masthead() }
+  <section class="opening">
+    <div class="wrap head-grid">
+      <div class="head-text">
+        <p class="statement">Alignment is a theological problem.</p>
+        <p class="lede">Working papers exploring the intersection of Christian theology and artificial intelligence.</p>
+$if(latest-href)$
+        <p class="latest"><span class="label">The latest paper, <span class="red">$latest-no$</span></span><a class="ui-link" href="$latest-href$">$latest-title$</a></p>
+$endif$
+      </div>
+      <div class="tile" data-sew aria-hidden="true"><canvas></canvas></div>
+    </div>
+  </section>
+  <main class="wrap papers">
+    <h2 class="section" id="working-papers">Working papers</h2>
+    <ol class="list" reversed>
+$numbered$
+    </ol>
+$if(lettered)$
+    <h2 class="section" id="earlier-papers">Earlier papers</h2>
+    <ol class="list">
+$lettered$
+    </ol>
+$endif$
+  </main>
+  ${ partial-footer() }
+</body>
+</html>

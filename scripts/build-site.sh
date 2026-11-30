@@ -9,6 +9,34 @@ OUT_DIR="$REPO_DIR/_site"
 rm -rf "$OUT_DIR"
 mkdir -p "$OUT_DIR"
 
+# Copy the site's stylesheet, scripts, marks and open-licence fonts
+cp -R "$REPO_DIR/assets" "$OUT_DIR/assets"
+
+# Doves Type is licensed, not committed (the repository is public). Point DOVES_FONT_DIR at a folder holding
+# the licensed files (DovesType-Headline/-Text as .woff2 or .otf) to include them in this build.
+if [ -n "${DOVES_FONT_DIR:-}" ]; then
+  found=0
+  for f in "$DOVES_FONT_DIR"/DovesType-Headline.* "$DOVES_FONT_DIR"/DovesType-Text.*; do
+    case "$f" in *.woff2|*.woff|*.otf) cp "$f" "$OUT_DIR/assets/fonts/"; found=1 ;; esac
+  done
+  [ "$found" = 1 ] && echo "Included Doves Type from DOVES_FONT_DIR" || echo "WARNING: no Doves Type files in $DOVES_FONT_DIR"
+else
+  echo "NOTE: DOVES_FONT_DIR not set; the roman will fall back to Georgia"
+fi
+# The deploy sets REQUIRE_DOVES=1, so the live site is never published without its typeface
+if [ "${REQUIRE_DOVES:-}" = "1" ] && ! ls "$OUT_DIR"/assets/fonts/DovesType-Text.* >/dev/null 2>&1; then
+  echo "ERROR: REQUIRE_DOVES=1 but Doves Type was not found in DOVES_FONT_DIR" >&2
+  exit 1
+fi
+
+# ---------- Social cards ----------
+# Drawn in the house style from the site's own stylesheet, field and fonts (needs Chrome; skipped without it).
+# Pages below point their og:image at cards/<name>.png when it was made, else at the committed *-card.jpg.
+python3 "$SCRIPT_DIR/make-cards.py" "$OUT_DIR" || echo "WARNING: social cards failed; using the committed images"
+card_for() { [ -f "$OUT_DIR/cards/$1.png" ] && echo "cards/$1.png" || true; }
+
+
+
 # ---------- Build individual paper pages ----------
 for md in "$REPO_DIR"/ICMI-*.md; do
   [ -f "$md" ] || continue
@@ -28,6 +56,8 @@ for md in "$REPO_DIR"/ICMI-*.md; do
     --from markdown \
     --to html5 \
     --template "$TEMPLATE" \
+    --lua-filter "$SCRIPT_DIR/paper.lua" \
+    --lua-filter "$SCRIPT_DIR/runin.lua" \
     --standalone \
     --mathjax \
     --wrap=none \
@@ -35,12 +65,19 @@ for md in "$REPO_DIR"/ICMI-*.md; do
     --variable "pdf-file:$basename.pdf" \
     --variable "description:$abstract" \
     --variable "og-url:https://icmi-proceedings.com/$basename.html" \
+    --variable "card:$(card_for "$basename")" \
     -o "$OUT_DIR/$basename.html"
 done
 
 # ---------- Generate PDFs ----------
+# SKIP_PDF=1 skips LaTeX (for a quick local preview); any PDFs already in the repo directory are copied over.
 TEX_TEMPLATE="$SCRIPT_DIR/icmi-template.tex"
 for md in "$REPO_DIR"/ICMI-*.md; do
+  if [ "${SKIP_PDF:-}" = "1" ]; then
+    pdf="$REPO_DIR/$(basename "$md" .md).pdf"
+    [ -f "$pdf" ] && cp "$pdf" "$OUT_DIR/"
+    continue
+  fi
   [ -f "$md" ] || continue
   basename="$(basename "$md" .md)"
   tex="$REPO_DIR/$basename.tex"
@@ -86,6 +123,9 @@ if [ -f "$REVIEW_SRC" ]; then
       --from markdown-implicit_figures \
       --to html5 \
       --template "$SCRIPT_DIR/review-template.html" \
+      --lua-filter "$SCRIPT_DIR/runin.lua" \
+      --variable nav-primer=1 \
+      --variable "card:$(card_for review)" \
       --standalone \
       --wrap=none \
       -o "$OUT_DIR/review.html"; then
@@ -114,6 +154,9 @@ for page_src in "$REPO_DIR"/about.md "$REPO_DIR"/fundraising.md; do
     --from markdown-implicit_figures \
     --to html5 \
     --template "$SCRIPT_DIR/page-template.html" \
+    --lua-filter "$SCRIPT_DIR/runin.lua" \
+    --variable "nav-$page_base=1" \
+    --variable "card:$(card_for "$page_base")" \
     --standalone \
     --wrap=none \
     --metadata "title:$page_title" \
@@ -123,9 +166,6 @@ done
 
 # ---------- Build index page ----------
 echo "Building index.html ..."
-
-NUMBERED_ITEMS=""
-LETTER_ITEMS=""
 
 # Collect papers and split into numbered (ICMI-NNN) and letter (ICMI-X) groups
 numbered_papers=()
@@ -140,215 +180,51 @@ for md in "$REPO_DIR"/ICMI-*.md; do
   fi
 done
 
-# Helper: extract metadata and build an <li> for a paper
-build_paper_item() {
-  local md="$1"
-  local basename="$(basename "$md" .md)"
-
-  # Extract title from first H1, converting markdown *italics* to <em> tags
-  local title="$(grep -m1 '^# ' "$md" | sed 's/^# //' | sed 's/\*\([^*]*\)\*/<em>\1<\/em>/g')"
-
-  # Extract paper number: try numeric "Working Paper No. N", then letter "Working Paper X"
-  local paper_num="$(grep -m1 'Working Paper No\.' "$md" | sed 's/.*Working Paper No\. *//' | sed 's/[^0-9]//g')"
-  if [ -z "$paper_num" ]; then
-    paper_num="$(grep -m1 'Working Paper [A-Z]' "$md" | sed 's/.*Working Paper *//' | sed 's/[^A-Za-z]//g')"
-  fi
-
-  # Build display label
-  local paper_label
-  if [[ "$paper_num" =~ ^[0-9]+$ ]]; then
-    paper_label="Working Paper No. ${paper_num}"
-  else
-    paper_label="Working Paper ${paper_num}"
-  fi
-
-  # Extract author: try "**Author:** ..." line first, then fall back to line after "Working Paper"
-  local author="$(grep -m1 '^\*\*Author:\*\*' "$md" | sed 's/^\*\*Author:\*\* *//' | sed 's/[[:space:]]*$//' || true)"
-  if [ -z "$author" ]; then
-    author="$(awk '/Working Paper/{getline; print; exit}' "$md" | sed 's/^[[:space:]]*//' | sed 's/[[:space:]]*$//')"
-  fi
-  # Strip "with research assistance from Claude (Anthropic)" and trailing comma
-  author="$(echo "$author" | sed 's/,[[:space:]]*with research assistance from Claude (Anthropic)//' | sed 's/with research assistance from Claude (Anthropic)//')"
-
-  # Extract date
-  local paper_date="$(grep -m1 '^\*\*Date:\*\*' "$md" | sed 's/^\*\*Date:\*\* *//' | sed 's/[[:space:]]*$//' || true)"
-
-  local date_html=""
-  if [ -n "$paper_date" ]; then
-    date_html="<span class=\"paper-date\">${paper_date}</span>"
-  fi
-
-  echo "
-    <li>
-      <span class=\"paper-number\">${paper_label}</span>
-      <div class=\"paper-title\"><a href=\"${basename}.html\">${title}</a></div>
-      <div class=\"paper-author\">${author}${date_html:+ &middot; }${date_html} &middot; <a href=\"${basename}.pdf\" class=\"paper-pdf\">PDF</a></div>
-    </li>"
+# Front matter of one paper, read by the same filter as its page: number, label, author, date, title (as HTML)
+paper_fields() {
+  pandoc "$1" --from markdown --to html5 --wrap=none --lua-filter "$SCRIPT_DIR/paper.lua" \
+    --template <(printf '%s\n' '$number$' '$number-label$' '$author$' '$date$' '$title-html$') 2>/dev/null
 }
 
-# Build numbered papers in reverse order (newest first)
+# One entry in the list of papers: number in red small capitals, title, then author, date and PDF in muted type
+build_paper_item() {
+  local md="$1" basename fields number label author date title meta
+  basename="$(basename "$md" .md)"
+  fields="$(paper_fields "$md")"
+  number="$(sed -n 1p <<<"$fields")"; label="$(sed -n 2p <<<"$fields")"
+  author="$(sed -n 3p <<<"$fields")"; date="$(sed -n 4p <<<"$fields")"; title="$(sed -n 5p <<<"$fields")"
+  meta="$author"; [ -n "$date" ] && meta+=" · $date"
+  printf '      <li>\n        <span class="no">%s</span>\n        <div><div class="entry"><a href="%s.html">%s</a></div><div class="meta">%s · <a href="%s.pdf">PDF</a></div></div>\n      </li>\n' \
+    "$label" "$basename" "$title" "$meta" "$basename"
+}
+
+NUMBERED_ITEMS=""
+LETTER_ITEMS=""
+# Numbered papers newest first; letter papers E, D, C, B, A
 for (( i=${#numbered_papers[@]}-1; i>=0; i-- )); do
-  NUMBERED_ITEMS+="$(build_paper_item "${numbered_papers[$i]}")"
+  NUMBERED_ITEMS+="$(build_paper_item "${numbered_papers[$i]}")"$'\n'
 done
-
-# Build letter papers in reverse order (E, D, C, B, A)
 for (( i=${#letter_papers[@]}-1; i>=0; i-- )); do
-  LETTER_ITEMS+="$(build_paper_item "${letter_papers[$i]}")"
+  LETTER_ITEMS+="$(build_paper_item "${letter_papers[$i]}")"$'\n'
 done
 
-# Write index as a standalone HTML file (no pandoc needed)
-cat > "$OUT_DIR/index.html" <<'HEADER'
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Proceedings of the Institute for a Christian Machine Intelligence</title>
-  <meta property="og:type" content="website">
-  <meta property="og:site_name" content="ICMI Proceedings">
-  <meta property="og:title" content="Proceedings of the Institute for a Christian Machine Intelligence">
-  <meta property="og:description" content="Working papers exploring the intersection of Christian theology and artificial intelligence.">
-  <meta property="og:url" content="https://icmi-proceedings.com/">
-  <meta property="og:image" content="https://icmi-proceedings.com/index-card.jpg">
-  <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Proceedings of the Institute for a Christian Machine Intelligence">
-  <meta name="twitter:description" content="Working papers exploring the intersection of Christian theology and artificial intelligence.">
-  <meta name="twitter:image" content="https://icmi-proceedings.com/index-card.jpg">
-  <meta name="description" content="Working papers exploring the intersection of Christian theology and artificial intelligence.">
-  <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
-  <link rel="apple-touch-icon" sizes="180x180" href="favicon.png">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Crimson+Pro:ital,wght@0,400;0,600;0,700;1,400;1,600&display=swap" rel="stylesheet">
-  <style>
-    * { margin: 0; padding: 0; box-sizing: border-box; }
-    body {
-      font-family: 'Crimson Pro', Georgia, 'Times New Roman', serif;
-      font-size: 19px;
-      line-height: 1.7;
-      color: #000;
-      background: #fff;
-      padding: 3rem 1.5rem;
-      max-width: 42rem;
-      margin: 0 auto;
-    }
-    a { color: #000; }
-    a:hover { text-decoration: none; }
-    header {
-      margin-bottom: 3rem;
-      padding-bottom: 1.5rem;
-      border-bottom: 1px solid #000;
-      text-align: center;
-    }
-    header .site-title {
-      font-size: 3.2rem;
-      font-weight: 700;
-      line-height: 1.1;
-      letter-spacing: -0.02em;
-    }
-    header .site-subtitle {
-      font-size: 1.15rem;
-      font-weight: 400;
-      margin-top: 0.35rem;
-      line-height: 1.4;
-    }
-    .site-nav {
-      margin-top: 1.25rem;
-      padding-top: 1.25rem;
-      border-top: 1px solid #000;
-    }
-    .site-nav a {
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      font-size: 0.9rem;
-      font-weight: 600;
-      text-decoration: none;
-      margin: 0 0.75rem;
-      white-space: nowrap;
-    }
-    .site-nav a:hover { text-decoration: underline; }
-    .paper-list { list-style: none; }
-    .paper-list li { margin-bottom: 2.5rem; }
-    .paper-list .paper-number {
-      font-size: 0.9rem;
-      font-weight: 600;
-      letter-spacing: 0.05em;
-      text-transform: uppercase;
-      display: block;
-      margin-bottom: 0.15rem;
-    }
-    .paper-list .paper-title {
-      font-size: 1.4rem;
-      font-weight: 600;
-      line-height: 1.35;
-    }
-    .paper-list .paper-title a { text-decoration: none; }
-    .paper-list .paper-title a:hover { text-decoration: underline; }
-    .paper-list .paper-author {
-      font-size: 1.05rem;
-      color: #444;
-      margin-top: 0.15rem;
-    }
-    .section-heading {
-      font-size: 1.6rem;
-      font-weight: 600;
-      margin-top: 3rem;
-      margin-bottom: 1.5rem;
-      padding-top: 2rem;
-      border-top: 1px solid #ccc;
-    }
-    footer {
-      margin-top: 4rem;
-      padding-top: 1.5rem;
-      border-top: 1px solid #000;
-      font-size: 0.9rem;
-      text-align: center;
-    }
-    footer a { color: #000; }
-    @media (max-width: 600px) {
-      body { font-size: 17px; padding: 2rem 1rem; }
-      header .site-title { font-size: 2rem; }
-      .site-nav a { margin: 0 0.5rem; }
-    }
-  </style>
-</head>
-<body>
-  <header>
-    <div class="site-title">Proceedings</div>
-    <div class="site-subtitle">of the Institute for a Christian Machine Intelligence</div>
-    <nav class="site-nav">
-      <a href="about.html">About</a>
-      <a href="index.html">Papers</a>
-      <a href="review.html">Primer</a>
-      <a href="fundraising.html">Fundraising</a>
-    </nav>
-  </header>
-  <main>
-    <ul class="paper-list">
-HEADER
-
-# Append numbered papers (Working Paper series)
-echo "$NUMBERED_ITEMS" >> "$OUT_DIR/index.html"
-
-# Append earlier papers section if any letter papers exist
-if [ -n "$LETTER_ITEMS" ]; then
-  cat >> "$OUT_DIR/index.html" <<'SECTION'
-    </ul>
-    <h2 class="section-heading">Earlier Papers</h2>
-    <ul class="paper-list">
-SECTION
-  echo "$LETTER_ITEMS" >> "$OUT_DIR/index.html"
+# The latest paper, for the opening screen
+latest_args=()
+if [ ${#numbered_papers[@]} -gt 0 ]; then
+  latest_md="${numbered_papers[${#numbered_papers[@]}-1]}"
+  latest_fields="$(paper_fields "$latest_md")"
+  latest_args=(--variable "latest-href=$(basename "$latest_md" .md).html"
+               --variable "latest-no=$(sed -n 2p <<<"$latest_fields")"
+               --variable "latest-title=$(sed -n 5p <<<"$latest_fields")")
 fi
 
-cat >> "$OUT_DIR/index.html" <<'FOOTER'
-    </ul>
-  </main>
-  <footer>
-    <a href="https://github.com/christian-machine-intelligence">GitHub</a>
-  </footer>
-</body>
-</html>
-FOOTER
+pandoc --from markdown --to html5 --template "$SCRIPT_DIR/index-template.html" \
+  --variable nav-papers=1 \
+  --variable "card:$(card_for index)" \
+  --variable "numbered=$NUMBERED_ITEMS" \
+  --variable "lettered=$LETTER_ITEMS" \
+  ${latest_args[@]+"${latest_args[@]}"} \
+  -o "$OUT_DIR/index.html" < /dev/null
 
 # ---------- Cross-link bibliography entries ----------
 echo "Cross-linking bibliography references ..."
