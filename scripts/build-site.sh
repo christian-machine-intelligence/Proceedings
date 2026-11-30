@@ -31,9 +31,10 @@ fi
 
 # ---------- Social cards ----------
 # Drawn in the house style from the site's own stylesheet, field and fonts (needs Chrome; skipped without it).
-# Pages below point their og:image at cards/<name>.png when it was made, else at the committed *-card.jpg.
-python3 "$SCRIPT_DIR/make-cards.py" "$OUT_DIR" || echo "WARNING: social cards failed; using the committed images"
-card_for() { [ -f "$OUT_DIR/cards/$1.png" ] && echo "cards/$1.png" || true; }
+# Pages below point their og:image at it when it was made, else at the committed *-card.jpg.
+python3 "$SCRIPT_DIR/make-cards.py" "$OUT_DIR" || echo "WARNING: social card failed; using the committed images"
+# One card for now: the Proceedings lockup, shared by every page and paper (the argument names the page, for later)
+card_for() { [ -f "$OUT_DIR/cards/proceedings.png" ] && echo "cards/proceedings.png" || true; }
 
 
 
