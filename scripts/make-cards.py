@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """Render the 1200x630 social (Open Graph) cards in the ICMI house style.
 
-Each card is set on linen: the type on the left (a paper's number, title and byline, or a page's
-statement, with the Proceedings lockup below) and the Institute's mark, the woven cross, on the right. Cards are drawn with headless Chrome from the
+Each card is the Proceedings lockup (the quarter mark, "Proceedings", and the italic line "of the
+Institute for a Christian Machine Intelligence"), large and centred on linen. The homepage card is the
+lockup alone; a paper's card adds its number and title, and a page's card its name, in one quiet line
+under a hairline. Cards are drawn with headless Chrome from the
 site's own stylesheet and fonts, so run this after assets/ (and the licensed Doves Type) are in the site:
 
     python3 scripts/make-cards.py _site
@@ -17,15 +19,11 @@ REPO = pathlib.Path(__file__).resolve().parent.parent
 W, H = 1200, 630
 
 # (name, statement, sub-line): the pages' own copy, from the earlier cards
-PAGES = [
-    ("index", "Alignment is a theological problem.",
-     "Working papers exploring the intersection of Christian theology and artificial intelligence."),
-    ("about", "A Christian approach to AI alignment",
-     "Towards an alternative toolkit, built from Christian first principles."),
-    ("review", "A Primer on Christian Machine Intelligence",
-     "A plain-language tour of ICMI research to date."),
-    ("fundraising", "Support the Institute",
-     "Help fund an independent, Christian alignment lab."),
+PAGES = [                     # (name, the line under the lockup; empty for the lockup alone)
+    ("index", ""),
+    ("about", "About the Institute"),
+    ("review", "A Primer on the Proceedings"),
+    ("fundraising", "Support the Institute"),
 ]
 
 home = os.path.expanduser
@@ -40,36 +38,29 @@ PAGE = """<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <link rel="stylesheet" href="../assets/site.css">
 <style>
-  html, body {{ margin: 0; width: {W}px; height: {H}px; overflow: hidden; }}
-  .card {{ position: relative; width: {W}px; height: {H}px; background: var(--linen); overflow: hidden; }}
-  .card > .mark-art {{ position: absolute; left: 780px; top: 155px; width: 320px; height: 320px; }}
-  .win {{ position: absolute; left: 80px; top: 72px; width: 600px; height: 486px; display: flex; flex-direction: column; justify-content: space-between; }}
-  .fit {{ overflow: hidden; }}
-  .label {{ color: var(--muted); font-size: 20px; line-height: 24px; }}
-  .label .no {{ color: var(--scarlet); }}
-  .title {{ font-family: var(--f-head); font-size: 54px; line-height: 60px; margin-top: 20px; }}
-  .byline {{ font-size: 22px; line-height: 30px; color: var(--muted); margin-top: 20px; }}
-  .statement {{ font-size: 60px; line-height: 64px; max-width: none; }}
-  .sub {{ font-size: 26px; line-height: 36px; margin-top: 24px; }}
-  .series .nm {{ font-size: 34px; }} .series .sub {{ margin-top: 2px; font-size: 19px; line-height: 24px; }}
+  html, body {{ margin: 0; width: {W}px; height: {H}px; overflow: hidden; background: var(--linen); }}
+  .card {{ width: {W}px; height: {H}px; display: flex; flex-direction: column; align-items: center; justify-content: center; }}
+  /* the paper-series lockup at 2.8 times the kit's size: quarter mark 124, gap a third of it, name 90/100 */
+  .lk {{ display: flex; align-items: center; }}
+  .lk img {{ width: 124px; height: 124px; margin-right: 41px; flex-shrink: 0; }}
+  .lk .nm {{ display: block; font-family: var(--f-head); font-size: 90px; line-height: 100px; }}
+  .lk .sub {{ display: block; font-family: var(--f-text); font-style: italic; font-size: 41px; line-height: 52px; }}
+  .line {{ margin-top: 56px; padding-top: 28px; border-top: 1px solid var(--rule); width: 1000px; text-align: center;
+          font-family: var(--f-head); font-size: 30px; line-height: 40px; color: var(--thread);
+          display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }}
+  .line .no {{ color: var(--scarlet); font-feature-settings: "c2sc", "smcp"; letter-spacing: .08em; font-family: var(--f-text); }}
 </style></head>
 <body>
 <section class="card">
-  <img class="mark-art" src="../assets/marks/mark-light.svg" alt="">
-  <div class="win">
-    <div class="fit">{body}</div>
-    <span class="series"><img src="../assets/marks/mark-quarter-44-light.svg" width="44" height="44" alt="">
-      <span><span class="nm">Proceedings</span><span class="sub"><i>of the</i> Institute for a Christian Machine Intelligence</span></span></span>
-  </div>
+  <div class="lk"><img src="../assets/marks/mark-quarter-light.svg" alt="">
+    <span><span class="nm">Proceedings</span><span class="sub">of the Institute for a Christian Machine Intelligence</span></span></div>
+  {body}
 </section>
 <script>
-  // shrink the headline until the type fits its window
-  const fonts = ["54px 'Doves Headline'", "20px 'Doves Text'", "italic 20px 'Doves Text'"];
-  Promise.all(fonts.map(f => document.fonts.load(f))).catch(() => {{}}).finally(() => {{
-    const fit = document.querySelector('.fit'), big = fit.querySelector('.title, .statement');
-    const room = () => document.querySelector('.win').clientHeight - document.querySelector('.series').offsetHeight - 24;
-    let px = parseFloat(getComputedStyle(big).fontSize);
-    while (fit.scrollHeight > room() && px > 30) {{ px -= 2; big.style.fontSize = px + 'px'; big.style.lineHeight = Math.round(px * 1.12) + 'px'; }}
+  // keep the lockup inside the card's margins, whatever the faces measure
+  document.fonts.ready.then(() => {{
+    const lk = document.querySelector('.lk'), max = {W} - 160;
+    if (lk.scrollWidth > max) lk.style.transform = `scale(${{max / lk.scrollWidth}})`;
   }});
 </script>
 </body></html>
@@ -117,18 +108,14 @@ def main():
     stage.mkdir(exist_ok=True); out.mkdir(exist_ok=True)
 
     jobs = []
-    for name, statement, sub in PAGES:
-        body = f'<p class="statement">{html.escape(statement)}</p><p class="sub">{html.escape(sub)}</p>'
-        jobs.append((name, "", body))
+    for name, line in PAGES:
+        jobs.append((name, f'<p class="line">{html.escape(line)}</p>' if line else ""))
     for md in sorted(REPO.glob("ICMI-*.md")):
         number, label, author, date, title = paper_fields(md)
-        byline = html.escape(author) + (f" · {html.escape(date)}" if date else "")
-        body = (f'<p class="label">Working paper <span class="no">{html.escape(label)}</span></p>'
-                f'<p class="title">{title}</p><p class="byline">{byline}</p>')
-        jobs.append((md.stem, number, body))
+        jobs.append((md.stem, f'<p class="line"><span class="no">{html.escape(label)}</span> · {title}</p>'))
 
     made = failed = 0
-    for name, n, body in jobs:
+    for name, body in jobs:
         src = stage / f"{name}.html"
         src.write_text(PAGE.format(W=W, H=H, body=body), encoding="utf-8")
         if shoot(chrome, src, out / f"{name}.png"):
