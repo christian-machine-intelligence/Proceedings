@@ -12,3 +12,6 @@ scripts/.review-cache.json
 # Internal lab notes — never publish
 HANDOFF*.md
 BRIEFING*.md
+
+# Doves Type is licensed for the Institute only; never commit it (see assets/site.css)
+assets/fonts/DovesType-*

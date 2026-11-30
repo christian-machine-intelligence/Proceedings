@@ -50,17 +50,23 @@ Proceedings/
 ├── literature-review.md         # Pinned "Primer" — committed, hand-editable
 ├── CNAME                        # GitHub Pages custom domain
 ├── favicon.png, og-image.jpg    # Site assets
+├── assets/                      # The ICMI design: site.css, site.js, field.js, marks/, open-licence fonts/
 ├── scripts/
 │   ├── build-site.sh            # Main build orchestrator
+│   ├── preview.sh               # Quick local preview (no LaTeX) on port 8787
 │   ├── md-to-tex.sh             # Markdown → LaTeX converter
 │   ├── site-template.html       # Pandoc HTML template (paper pages)
 │   ├── review-template.html     # Pandoc HTML template (literature review page)
+│   ├── page-template.html       # Pandoc HTML template (About, Fundraising)
+│   ├── index-template.html      # Pandoc HTML template (the list of papers)
+│   ├── partial-*.html           # Shared head, masthead and footer
+│   ├── paper.lua, runin.lua     # Pandoc filters: paper front matter → template; ¶ run-in heads
 │   ├── icmi-template.tex        # Pandoc LaTeX template (PDF output)
 │   ├── crosslink-bibliography.py  # Post-processor: hyperlinks between papers
 │   ├── generate-review.py       # Claude API: refresh literature-review.md (run locally)
 │   └── serve.py                 # Local dev server (port 8787)
 ├── _site/                       # Generated output (gitignored)
-│   ├── index.html               # Landing page (generated inline by build script)
+│   ├── index.html               # Landing page (index-template.html)
 │   ├── review.html              # Rendered literature review ("trailhead")
 │   ├── ICMI-*.html              # Paper HTML pages
 │   └── ICMI-*.pdf               # Paper PDFs
@@ -81,7 +87,7 @@ ICMI-*.md (markdown source)
 
 Metadata extraction (title, author, abstract, date, paper number)
     │
-    └──→ index.html (generated inline in build-site.sh, not from a template)
+    └──→ pandoc + index-template.html ──→ index.html
 
 Post-processing:
     crosslink-bibliography.py ──→ hyperlinks ICMI cross-references in HTML
@@ -91,34 +97,34 @@ Post-processing:
 **Key points:**
 - `.tex` files are regenerated on every build from `.md` via `md-to-tex.sh` — never edit them directly
 - `pdflatex` runs twice per paper for cross-references
-- The index page is generated directly in `build-site.sh` using heredocs, not from a pandoc template
+- Paper pages read their title, number, author, date and code link through `scripts/paper.lua`, which lifts them out of the body into the paper's opening field; the index reads them through the same filter
 - `crosslink-bibliography.py` scans HTML output and converts plain-text references like "ICMI Working Paper No. 1" into hyperlinks
-- An editorial notice (e.g. a correction) is a `::: paper-notice` fenced block placed above the paper's `# Title` line; it renders as a grey box above the title in both the HTML page and the PDF (see ICMI-006)
+- An editorial notice (e.g. a correction) is a `::: paper-notice` fenced block placed above the paper's `# Title` line; it renders as a panel at the head of the paper in the HTML page and above the title in the PDF (see ICMI-006)
 
 ### Templates
 
-**`scripts/site-template.html`** — Pandoc HTML5 template for individual paper pages. Uses `$variable$` syntax for metadata injection (title, abstract, PDF link, OG tags). Includes embedded CSS and JavaScript for:
-- PDF download link injection after the "Working Paper" line
-- Article outline generation from h2 headings
-- MathJax for math rendering
+**`scripts/site-template.html`** — Pandoc HTML5 template for paper pages: the paper's own field (sewn from its number) with title, number, byline and links; the reading column; a contents rail built from the h2s; MathJax.
+
+**`scripts/index-template.html`**, **`page-template.html`**, **`review-template.html`** — the list of papers, the standalone pages and the Primer. All share `partial-head.html`, `partial-masthead.html` and `partial-footer.html`.
 
 **`scripts/icmi-template.tex`** — Pandoc LaTeX template for two-column conference-style PDFs. Custom section formatting, abstract styling, headers/footers with paper number and page numbers.
 
 ### Styling
 
-All CSS is embedded inline (no external stylesheets):
-- **Font**: Crimson Pro (Google Fonts), serif fallbacks
-- **Layout**: Single-column, `max-width: 42rem`, responsive at 600px breakpoint
-- **Index page styles**: Written directly in `build-site.sh` heredoc
-- **Paper page styles**: In `site-template.html`
+The site follows the ICMI brand book (first edition, November 2026). Everything lives in `assets/`:
+- **`site.css`** — linen, thread and scarlet; the type scale at desktop and phone sizes; red only for the way-finding marks (the opening statement, section titles, paper numbers, ¶, the current link).
+- **`field.js`** — the field of strokes and the woven cross, the same code as the Institute's website. Do not edit it here; copy it from the design kit when it changes.
+- **`site.js`** — loads the faces and then the field; right-aligns columns of figures; builds the outline.
+- **Fonts** — Doves Italic, Ysabeau Office (tables) and Paper Mono (code) are OFL and committed. **Doves Type (the roman) is licensed and must never be committed**: this repository is public. `assets/fonts/DovesType-*` is gitignored; the build copies licensed files in from `DOVES_FONT_DIR` when it is set. Without them the roman falls back to Georgia.
 
 ### Local Development
 
 ```bash
-# Build the site
-bash scripts/build-site.sh
+# Quick preview: builds without LaTeX and serves _site/ on http://localhost:8787
+DOVES_FONT_DIR=/path/to/licensed/doves bash scripts/preview.sh
 
-# Serve locally
+# Full build (with PDFs), then serve
+bash scripts/build-site.sh
 python3 scripts/serve.py        # serves _site/ on http://localhost:8787
 ```
 
