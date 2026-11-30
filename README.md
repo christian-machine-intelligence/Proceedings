@@ -61,7 +61,7 @@ Proceedings/
 │   ├── index-template.html      # Pandoc HTML template (the list of papers)
 │   ├── partial-*.html           # Shared head, masthead and footer
 │   ├── paper.lua, runin.lua     # Pandoc filters: paper front matter and abstract → template; ¶ run-in heads
-│   ├── make-cards.py            # Social cards in the house style (headless Chrome)
+│   ├── make-cards.py            # The social card: the Proceedings lockup (headless Chrome)
 │   ├── icmi-template.tex        # Pandoc LaTeX template (PDF output)
 │   ├── crosslink-bibliography.py  # Post-processor: hyperlinks between papers
 │   ├── generate-review.py       # Claude API: refresh literature-review.md (run locally)
@@ -118,7 +118,7 @@ The site follows the ICMI brand book (first edition, November 2026). Everything 
 - **`site.js`** — loads the faces and then the field, drawn as a still (the finished cross, no motion); right-aligns columns of figures; builds the outline.
 - **`marks/`** — the Institute's mark and quarter marks, copied unchanged from the design kit; the social cards use the full mark (`mark-light.svg`).
 - **Fonts** — Doves Italic, Ysabeau Office (tables) and Paper Mono (code) are OFL and committed. **Doves Type (the roman) is licensed and must never be committed**: this repository is public. `assets/fonts/DovesType-*` is gitignored; the build copies the licensed files in from `DOVES_FONT_DIR`. The deploy reads them from the private repository `christian-machine-intelligence/icmi-fonts` (files `DovesType-Headline.woff2` and `DovesType-Text.woff2` at its root) with a read-only deploy key stored as the `ICMI_FONTS_DEPLOY_KEY` secret, and sets `REQUIRE_DOVES=1` so it fails rather than publish without them.
-- **Social cards** — `scripts/make-cards.py` draws a 1200×630 card for each page and each paper (`_site/cards/*.png`) with headless Chrome, from the site's own stylesheet, mark and fonts. They are made on every build, so a new paper gets its card automatically. Without Chrome the pages fall back to the committed `*-card.jpg` and `og-image.jpg`.
+- **Social card** — `scripts/make-cards.py` draws one 1200×630 card, the Proceedings lockup centred on linen (`_site/cards/proceedings.png`), with headless Chrome from the site's own stylesheet, mark and fonts. Every page and paper shares it. Without Chrome the pages fall back to the committed `*-card.jpg` and `og-image.jpg`.
 
 ### Local Development
 
