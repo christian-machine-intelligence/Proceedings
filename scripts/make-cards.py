@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
 """Render the 1200x630 social (Open Graph) cards in the ICMI house style.
 
-Each card is a field of strokes with the finished cross, sewn from the paper's number (field.js, the
-Institute's own code), and the type in a window cleared beside it: a paper's number, title and byline,
-or a page's statement; the Proceedings lockup below. Cards are drawn with headless Chrome from the
+Each card is set on linen: the type on the left (a paper's number, title and byline, or a page's
+statement, with the Proceedings lockup below) and the Institute's mark, the woven cross, on the right. Cards are drawn with headless Chrome from the
 site's own stylesheet and fonts, so run this after assets/ (and the licensed Doves Type) are in the site:
 
     python3 scripts/make-cards.py _site
@@ -19,7 +18,7 @@ W, H = 1200, 630
 
 # (name, statement, sub-line): the pages' own copy, from the earlier cards
 PAGES = [
-    ("index", "We take the alignment problem to be, at root, a theological one.",
+    ("index", "Alignment is a theological problem.",
      "Working papers exploring the intersection of Christian theology and artificial intelligence."),
     ("about", "A Christian approach to AI alignment",
      "Towards an alternative toolkit, built from Christian first principles."),
@@ -43,7 +42,7 @@ PAGE = """<!doctype html>
 <style>
   html, body {{ margin: 0; width: {W}px; height: {H}px; overflow: hidden; }}
   .card {{ position: relative; width: {W}px; height: {H}px; background: var(--linen); overflow: hidden; }}
-  .card > canvas {{ position: absolute; inset: 0; width: 100%; height: 100%; }}
+  .card > .mark-art {{ position: absolute; left: 780px; top: 155px; width: 320px; height: 320px; }}
   .win {{ position: absolute; left: 80px; top: 72px; width: 600px; height: 486px; display: flex; flex-direction: column; justify-content: space-between; }}
   .fit {{ overflow: hidden; }}
   .label {{ color: var(--muted); font-size: 20px; line-height: 24px; }}
@@ -55,23 +54,22 @@ PAGE = """<!doctype html>
   .series .nm {{ font-size: 34px; }} .series .sub {{ margin-top: 2px; font-size: 19px; line-height: 24px; }}
 </style></head>
 <body>
-<section class="card" data-sew data-n="{n}" data-cell-max="16">
-  <canvas aria-hidden="true"></canvas>
-  <div class="win hero-window" data-clear>
+<section class="card">
+  <img class="mark-art" src="../assets/marks/mark-light.svg" alt="">
+  <div class="win">
     <div class="fit">{body}</div>
     <span class="series"><img src="../assets/marks/mark-quarter-44-light.svg" width="44" height="44" alt="">
       <span><span class="nm">Proceedings</span><span class="sub"><i>of the</i> Institute for a Christian Machine Intelligence</span></span></span>
   </div>
 </section>
 <script>
-  // shrink the headline until the type fits its window, then sew the field around it
+  // shrink the headline until the type fits its window
   const fonts = ["54px 'Doves Headline'", "20px 'Doves Text'", "italic 20px 'Doves Text'"];
   Promise.all(fonts.map(f => document.fonts.load(f))).catch(() => {{}}).finally(() => {{
     const fit = document.querySelector('.fit'), big = fit.querySelector('.title, .statement');
     const room = () => document.querySelector('.win').clientHeight - document.querySelector('.series').offsetHeight - 24;
     let px = parseFloat(getComputedStyle(big).fontSize);
     while (fit.scrollHeight > room() && px > 30) {{ px -= 2; big.style.fontSize = px + 'px'; big.style.lineHeight = Math.round(px * 1.12) + 'px'; }}
-    const s = document.createElement('script'); s.src = '../assets/field.js'; document.body.appendChild(s);
   }});
 </script>
 </body></html>
@@ -88,7 +86,7 @@ def shoot(chrome, src, png):
         "--allow-file-access-from-files", "--run-all-compositor-stages-before-draw",
         f"--user-data-dir={tempfile.mkdtemp(prefix='icmi-cards-')}",
         f"--window-size={W},{H}", "--force-device-scale-factor=1", "--virtual-time-budget=8000",
-        f"--screenshot={png}", src.as_uri() + "?t=12"]
+        f"--screenshot={png}", src.as_uri()]
     if platform.system() == "Linux":
         args.insert(1, "--no-sandbox")          # GitHub's Ubuntu runners block Chrome's user-namespace sandbox
     r = subprocess.run(args, capture_output=True, text=True, timeout=90)
@@ -132,7 +130,7 @@ def main():
     made = failed = 0
     for name, n, body in jobs:
         src = stage / f"{name}.html"
-        src.write_text(PAGE.format(W=W, H=H, n=html.escape(n), body=body), encoding="utf-8")
+        src.write_text(PAGE.format(W=W, H=H, body=body), encoding="utf-8")
         if shoot(chrome, src, out / f"{name}.png"):
             made += 1
         else:

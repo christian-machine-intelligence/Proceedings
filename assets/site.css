@@ -1,17 +1,16 @@
 /* ICMI Proceedings — the site stylesheet, after the ICMI brand book (first edition, November 2026).
    Colours and faces follow pages 9–11. The reading sizes run a step above the book's desktop scale (page 12),
-   for long papers on screen. The field (pages 15–16) is drawn by field.js, the same code as the Institute's
-   website, and is shown here as a still tile of the finished cross.
+   for long papers on screen. The openings carry the Institute's mark rather than the field.
 
    FONTS. Doves Type (roman, both cuts) is licensed from Typespec and is NOT in this repository: the repository is
-   public and the font files must not be posted in it. The build copies the licensed web files into
+   public and the font files must not be posted in it. The build copies the licensed files into
    _site/assets/fonts from DOVES_FONT_DIR (see scripts/build-site.sh and the deploy workflow). Without them the
    roman falls back to Georgia. Doves Italic, Ysabeau Office and Paper Mono are under the SIL Open Font License
    and ship here. */
 
-@font-face { font-family: 'Doves Headline'; src: url(fonts/DovesType-Headline.woff2) format('woff2'), url(fonts/DovesType-Headline.otf) format('opentype'); font-display: swap; }
+@font-face { font-family: 'Doves Headline'; src: url(fonts/DovesType-Headline.otf) format('opentype'); font-display: swap; }
 @font-face { font-family: 'Doves Headline'; src: url(fonts/DovesItalic-Headline.ttf) format('truetype'); font-style: italic; font-display: swap; }
-@font-face { font-family: 'Doves Text'; src: url(fonts/DovesType-Text.woff2) format('woff2'), url(fonts/DovesType-Text.otf) format('opentype'); font-display: swap; }
+@font-face { font-family: 'Doves Text'; src: url(fonts/DovesType-Text.otf) format('opentype'); font-display: swap; }
 @font-face { font-family: 'Doves Text'; src: url(fonts/DovesItalic-Text.ttf) format('truetype'); font-style: italic; font-display: swap; }
 @font-face { font-family: 'Ysabeau Office'; src: url(fonts/YsabeauOffice-Variable.ttf) format('truetype'); font-weight: 1 1000; font-display: swap; }
 @font-face { font-family: 'Paper Mono'; src: url(fonts/PaperMono-Regular.otf) format('opentype'); font-display: swap; }
@@ -40,10 +39,9 @@ a { color: inherit; text-decoration: none; }
 img { max-width: 100%; height: auto; }
 ::selection { background: var(--unbleached); }
 
-/* There is one weight, so strong text is set off by a tint of the second ground, like a reader's highlighting.
-   Red stays for finding the way, and underlines for links. */
-b, strong { font-weight: normal; background: var(--unbleached); border-radius: 2px;
-  -webkit-box-decoration-break: clone; box-decoration-break: clone; padding: .04em .18em; margin: 0 -.06em; }
+/* There is one weight, so strong text is set in true small capitals, spaced a little: the old way of
+   setting a word apart in a book without bold. Red stays for finding the way, and underlines for links. */
+b, strong { font-weight: normal; font-feature-settings: "c2sc", "smcp"; letter-spacing: .05em; }
 
 .wrap { max-width: var(--wide); margin: 0 auto; padding: 0 var(--gutter); }
 
@@ -70,13 +68,13 @@ b, strong { font-weight: normal; background: var(--unbleached); border-radius: 2
 .series .sub { display: block; font-family: var(--f-head); font-size: 19px; line-height: 24px; margin-top: 2px; }
 .nav { display: flex; flex-wrap: wrap; gap: 8px 28px; font-size: 17px; line-height: 20px; font-feature-settings: "c2sc", "smcp"; letter-spacing: .08em; padding-bottom: 8px; }
 
-/* ---------- openings: type on linen, and beside it a still tile of the field with the finished cross */
+/* ---------- openings: type on linen, and beside it the Institute's mark, the woven cross.
+   Clear space around the mark is a quarter of its width (page 6); the grid gap and padding keep it. */
 .head-grid { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 80px; align-items: center; }
-.tile { position: relative; overflow: hidden; background: var(--linen); aspect-ratio: 1 / 1; }
-.tile > canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.mark-art { display: block; height: auto; }
 
 .opening .head-grid { padding-top: 88px; padding-bottom: 88px; }
-.opening .tile { width: 440px; }
+.opening .mark-art { width: 320px; margin-right: 40px; }
 .statement { font-family: var(--f-head); font-size: 60px; line-height: 64px; color: var(--scarlet); max-width: 640px; }
 .lede { font-size: 26px; line-height: 36px; margin-top: 32px; max-width: 600px; }
 .latest { margin-top: 36px; }
@@ -85,7 +83,7 @@ b, strong { font-weight: normal; background: var(--unbleached); border-radius: 2
 
 .paper-head { border-bottom: 1px solid var(--rule); }
 .paper-head .head-grid { padding-top: 72px; padding-bottom: 72px; }
-.paper-head .tile { width: 240px; }
+.paper-head .mark-art { width: 144px; margin-right: 36px; }
 .paper-head .label { color: var(--muted); }
 .paper-head .label .no { color: var(--scarlet); }
 .paper-title { font-family: var(--f-head); font-weight: normal; font-size: 48px; line-height: 56px; margin-top: 16px; max-width: 800px; }
@@ -189,8 +187,8 @@ mjx-container[display="true"] { overflow-x: auto; overflow-y: hidden; }
 @media (max-width: 1099px) {
   .paper-layout { grid-template-columns: minmax(0, 1fr); }
   .paper-layout > aside { display: none; }
-  .opening .tile { width: 340px; }
-  .paper-head .tile { width: 200px; }
+  .opening .mark-art { width: 240px; margin-right: 0; }
+  .paper-head .mark-art { width: 120px; margin-right: 0; }
   .head-grid { column-gap: 56px; }
 }
 @media (max-width: 760px) {
@@ -202,9 +200,9 @@ mjx-container[display="true"] { overflow-x: auto; overflow-y: hidden; }
   .nav { gap: 8px 22px; }
   .head-grid { grid-template-columns: minmax(0, 1fr); }
   .opening .head-grid { padding-top: 48px; padding-bottom: 56px; }
-  .opening .tile { width: 100%; max-width: 360px; margin-top: 48px; }
+  .opening .mark-art { width: 160px; margin-top: 48px; }
   .paper-head .head-grid { padding-top: 40px; padding-bottom: 40px; }
-  .paper-head .tile { display: none; }
+  .paper-head .mark-art { display: none; }
   .statement { font-size: 40px; line-height: 48px; }
   .section { font-size: 28px; line-height: 36px; }
   .lede { font-size: 22px; line-height: 32px; }
@@ -225,5 +223,5 @@ mjx-container[display="true"] { overflow-x: auto; overflow-y: hidden; }
 }
 
 @media print {
-  .nav, .colophon, .tile, aside { display: none; }
+  .nav, .colophon, .mark-art, aside { display: none; }
 }
