@@ -60,7 +60,8 @@ Proceedings/
 │   ├── page-template.html       # Pandoc HTML template (About, Fundraising)
 │   ├── index-template.html      # Pandoc HTML template (the list of papers)
 │   ├── partial-*.html           # Shared head, masthead and footer
-│   ├── paper.lua, runin.lua     # Pandoc filters: paper front matter → template; ¶ run-in heads
+│   ├── paper.lua, runin.lua     # Pandoc filters: paper front matter and abstract → template; ¶ run-in heads
+│   ├── make-cards.py            # Social cards in the house style (headless Chrome)
 │   ├── icmi-template.tex        # Pandoc LaTeX template (PDF output)
 │   ├── crosslink-bibliography.py  # Post-processor: hyperlinks between papers
 │   ├── generate-review.py       # Claude API: refresh literature-review.md (run locally)
@@ -114,8 +115,9 @@ Post-processing:
 The site follows the ICMI brand book (first edition, November 2026). Everything lives in `assets/`:
 - **`site.css`** — linen, thread and scarlet; the type scale at desktop and phone sizes; red only for the way-finding marks (the opening statement, section titles, paper numbers, ¶, the current link).
 - **`field.js`** — the field of strokes and the woven cross, the same code as the Institute's website. Do not edit it here; copy it from the design kit when it changes.
-- **`site.js`** — loads the faces and then the field; right-aligns columns of figures; builds the outline.
-- **Fonts** — Doves Italic, Ysabeau Office (tables) and Paper Mono (code) are OFL and committed. **Doves Type (the roman) is licensed and must never be committed**: this repository is public. `assets/fonts/DovesType-*` is gitignored; the build copies licensed files in from `DOVES_FONT_DIR` when it is set. Without them the roman falls back to Georgia.
+- **`site.js`** — loads the faces and then the field, drawn as a still (the finished cross, no motion); right-aligns columns of figures; builds the outline.
+- **Fonts** — Doves Italic, Ysabeau Office (tables) and Paper Mono (code) are OFL and committed. **Doves Type (the roman) is licensed and must never be committed**: this repository is public. `assets/fonts/DovesType-*` is gitignored; the build copies the licensed files in from `DOVES_FONT_DIR`. The deploy reads them from the private repository `christian-machine-intelligence/icmi-fonts` (files `DovesType-Headline.woff2` and `DovesType-Text.woff2` at its root) with a read-only deploy key stored as the `ICMI_FONTS_DEPLOY_KEY` secret, and sets `REQUIRE_DOVES=1` so it fails rather than publish without them.
+- **Social cards** — `scripts/make-cards.py` draws a 1200×630 card for each page and each paper (`_site/cards/*.png`) with headless Chrome, from the site's own stylesheet, field and fonts. They are made on every build, so a new paper gets its card automatically. Without Chrome the pages fall back to the committed `*-card.jpg` and `og-image.jpg`.
 
 ### Local Development
 

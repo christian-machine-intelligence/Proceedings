@@ -13,13 +13,13 @@ $if(description)$  <meta property="og:description" content="$description$">
 $endif$
 $if(og-url)$  <meta property="og:url" content="$og-url$">
 $endif$
-  <meta property="og:image" content="https://icmi-proceedings.com/og-image.jpg">
+  <meta property="og:image" content="https://icmi-proceedings.com/$if(card)$$card$$else$og-image.jpg$endif$">
   <meta name="twitter:card" content="summary_large_image">
 $if(paper-title)$  <meta name="twitter:title" content="ICMI Proceedings – $paper-title$">
 $endif$
 $if(description)$  <meta name="twitter:description" content="$description$">
 $endif$
-  <meta name="twitter:image" content="https://icmi-proceedings.com/og-image.jpg">
+  <meta name="twitter:image" content="https://icmi-proceedings.com/$if(card)$$card$$else$og-image.jpg$endif$">
   ${ partial-head() }
   <script>
     MathJax = {
@@ -30,10 +30,9 @@ $endif$
 </head>
 <body>
   ${ partial-masthead() }
-  <section class="hero paper-hero" data-sew data-n="$number$" data-cell-max="16">
-    <canvas aria-hidden="true"></canvas>
-    <div class="wrap">
-      <div class="hero-window" data-clear>
+  <header class="paper-head">
+    <div class="wrap head-grid">
+      <div class="head-text">
         <p class="label">Working paper <span class="no">$number-label$</span></p>
         <h1 class="paper-title">$title-html$</h1>
         <p class="paper-byline">$author$$if(date)$ · $date$$endif$</p>
@@ -44,8 +43,9 @@ $endif$
           <a class="ui-link" href="index.html">All papers</a>
         </p>
       </div>
+      <div class="tile" data-sew data-n="$number$" aria-hidden="true"><canvas></canvas></div>
     </div>
-  </section>
+  </header>
   <div class="wrap reading-wrap">
     <div class="paper-layout">
       <main class="reading" data-outline>

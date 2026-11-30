@@ -9,6 +9,34 @@ OUT_DIR="$REPO_DIR/_site"
 rm -rf "$OUT_DIR"
 mkdir -p "$OUT_DIR"
 
+# Copy the site's stylesheet, scripts, marks and open-licence fonts
+cp -R "$REPO_DIR/assets" "$OUT_DIR/assets"
+
+# Doves Type is licensed, not committed (the repository is public). Point DOVES_FONT_DIR at a folder holding
+# the licensed files (DovesType-Headline/-Text as .woff2 or .otf) to include them in this build.
+if [ -n "${DOVES_FONT_DIR:-}" ]; then
+  found=0
+  for f in "$DOVES_FONT_DIR"/DovesType-Headline.* "$DOVES_FONT_DIR"/DovesType-Text.*; do
+    case "$f" in *.woff2|*.woff|*.otf) cp "$f" "$OUT_DIR/assets/fonts/"; found=1 ;; esac
+  done
+  [ "$found" = 1 ] && echo "Included Doves Type from DOVES_FONT_DIR" || echo "WARNING: no Doves Type files in $DOVES_FONT_DIR"
+else
+  echo "NOTE: DOVES_FONT_DIR not set; the roman will fall back to Georgia"
+fi
+# The deploy sets REQUIRE_DOVES=1, so the live site is never published without its typeface
+if [ "${REQUIRE_DOVES:-}" = "1" ] && ! ls "$OUT_DIR"/assets/fonts/DovesType-Text.* >/dev/null 2>&1; then
+  echo "ERROR: REQUIRE_DOVES=1 but Doves Type was not found in DOVES_FONT_DIR" >&2
+  exit 1
+fi
+
+# ---------- Social cards ----------
+# Drawn in the house style from the site's own stylesheet, field and fonts (needs Chrome; skipped without it).
+# Pages below point their og:image at cards/<name>.png when it was made, else at the committed *-card.jpg.
+python3 "$SCRIPT_DIR/make-cards.py" "$OUT_DIR" || echo "WARNING: social cards failed; using the committed images"
+card_for() { [ -f "$OUT_DIR/cards/$1.png" ] && echo "cards/$1.png" || true; }
+
+
+
 # ---------- Build individual paper pages ----------
 for md in "$REPO_DIR"/ICMI-*.md; do
   [ -f "$md" ] || continue
@@ -37,6 +65,7 @@ for md in "$REPO_DIR"/ICMI-*.md; do
     --variable "pdf-file:$basename.pdf" \
     --variable "description:$abstract" \
     --variable "og-url:https://icmi-proceedings.com/$basename.html" \
+    --variable "card:$(card_for "$basename")" \
     -o "$OUT_DIR/$basename.html"
 done
 
@@ -96,6 +125,7 @@ if [ -f "$REVIEW_SRC" ]; then
       --template "$SCRIPT_DIR/review-template.html" \
       --lua-filter "$SCRIPT_DIR/runin.lua" \
       --variable nav-primer=1 \
+      --variable "card:$(card_for review)" \
       --standalone \
       --wrap=none \
       -o "$OUT_DIR/review.html"; then
@@ -126,6 +156,7 @@ for page_src in "$REPO_DIR"/about.md "$REPO_DIR"/fundraising.md; do
     --template "$SCRIPT_DIR/page-template.html" \
     --lua-filter "$SCRIPT_DIR/runin.lua" \
     --variable "nav-$page_base=1" \
+    --variable "card:$(card_for "$page_base")" \
     --standalone \
     --wrap=none \
     --metadata "title:$page_title" \
@@ -155,8 +186,7 @@ paper_fields() {
     --template <(printf '%s\n' '$number$' '$number-label$' '$author$' '$date$' '$title-html$') 2>/dev/null
 }
 
-# One entry in the list of papers: number in red small capitals, title, then author, date and PDF in muted type,
-# and the paper's own small field (field.js draws canvas.paper-field from its number)
+# One entry in the list of papers: number in red small capitals, title, then author, date and PDF in muted type
 build_paper_item() {
   local md="$1" basename fields number label author date title meta
   basename="$(basename "$md" .md)"
@@ -164,8 +194,8 @@ build_paper_item() {
   number="$(sed -n 1p <<<"$fields")"; label="$(sed -n 2p <<<"$fields")"
   author="$(sed -n 3p <<<"$fields")"; date="$(sed -n 4p <<<"$fields")"; title="$(sed -n 5p <<<"$fields")"
   meta="$author"; [ -n "$date" ] && meta+=" · $date"
-  printf '      <li>\n        <span class="no">%s</span>\n        <div><div class="entry"><a href="%s.html">%s</a></div><div class="meta">%s · <a href="%s.pdf">PDF</a></div></div>\n        <canvas class="paper-field" data-n="%s" aria-hidden="true"></canvas>\n      </li>\n' \
-    "$label" "$basename" "$title" "$meta" "$basename" "$number"
+  printf '      <li>\n        <span class="no">%s</span>\n        <div><div class="entry"><a href="%s.html">%s</a></div><div class="meta">%s · <a href="%s.pdf">PDF</a></div></div>\n      </li>\n' \
+    "$label" "$basename" "$title" "$meta" "$basename"
 }
 
 NUMBERED_ITEMS=""
@@ -190,6 +220,7 @@ fi
 
 pandoc --from markdown --to html5 --template "$SCRIPT_DIR/index-template.html" \
   --variable nav-papers=1 \
+  --variable "card:$(card_for index)" \
   --variable "numbered=$NUMBERED_ITEMS" \
   --variable "lettered=$LETTER_ITEMS" \
   ${latest_args[@]+"${latest_args[@]}"} \
@@ -198,21 +229,6 @@ pandoc --from markdown --to html5 --template "$SCRIPT_DIR/index-template.html" \
 # ---------- Cross-link bibliography entries ----------
 echo "Cross-linking bibliography references ..."
 python3 "$SCRIPT_DIR/crosslink-bibliography.py" "$OUT_DIR"
-
-# Copy the site's stylesheet, scripts, marks and open-licence fonts
-cp -R "$REPO_DIR/assets" "$OUT_DIR/assets"
-
-# Doves Type is licensed, not committed (the repository is public). Point DOVES_FONT_DIR at a folder holding
-# the licensed files (DovesType-Headline/-Text as .woff2 or .otf) to include them in this build.
-if [ -n "${DOVES_FONT_DIR:-}" ]; then
-  found=0
-  for f in "$DOVES_FONT_DIR"/DovesType-Headline.* "$DOVES_FONT_DIR"/DovesType-Text.*; do
-    case "$f" in *.woff2|*.woff|*.otf) cp "$f" "$OUT_DIR/assets/fonts/"; found=1 ;; esac
-  done
-  [ "$found" = 1 ] && echo "Included Doves Type from DOVES_FONT_DIR" || echo "WARNING: no Doves Type files in $DOVES_FONT_DIR"
-else
-  echo "NOTE: DOVES_FONT_DIR not set; the roman will fall back to Georgia"
-fi
 
 # Copy favicon files
 for fav in "$REPO_DIR"/favicon*.png; do

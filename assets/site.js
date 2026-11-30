@@ -1,7 +1,9 @@
 /* ICMI Proceedings: page behaviour shared by every page.
    1. Tables: wrap each in a scroller, right-align columns of figures.
    2. Papers: build the outline from the h2s (in the side rail on wide screens, after the abstract otherwise).
-   3. Load the faces, then field.js, so each field clears the type at its final size. */
+   3. Load the faces, then field.js, and have it draw each field as a still: the finished cross, no motion.
+      field.js is the Institute's own code, kept verbatim; it draws the finished cross at once when the reader
+      asks for reduced motion, so we answer that query "yes" while it loads, then restore matchMedia. */
 (() => {
   const here = document.currentScript.src.replace(/[^/]*$/, "");
 
@@ -49,7 +51,12 @@
   // ---------- faces, then the field
   const faces = ["18px 'Doves Text'", "18px 'Doves Headline'", "italic 18px 'Doves Text'", "italic 18px 'Doves Headline'"];
   Promise.all(faces.map(f => document.fonts.load(f))).catch(() => {}).finally(() => {
+    const real = window.matchMedia;
+    window.matchMedia = q => /prefers-reduced-motion:\s*reduce/.test(q)
+      ? { matches: true, media: q, onchange: null, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {}, dispatchEvent() { return false; } }
+      : real.call(window, q);
     const s = document.createElement("script"); s.src = here + "field.js";
+    s.onload = s.onerror = () => { window.matchMedia = real; };
     document.body.appendChild(s);
   });
 })();

@@ -29,7 +29,23 @@ jobs:
       # build only renders — no Claude API call happens here. It is refreshed
       # locally with scripts/generate-review.py and committed; the build warns
       # (non-fatally) if it has gone stale relative to the papers.
+      # Doves Type is licensed for the Institute's sites but must not sit in this public repository.
+      # The web font files live in the private repository christian-machine-intelligence/icmi-fonts,
+      # read here with a read-only deploy key (its private half is the ICMI_FONTS_DEPLOY_KEY secret).
+      - name: Fetch licensed fonts
+        uses: actions/checkout@v4
+        with:
+          repository: christian-machine-intelligence/icmi-fonts
+          ssh-key: ${{ secrets.ICMI_FONTS_DEPLOY_KEY }}
+          path: .licensed-fonts
+          persist-credentials: false
+
+      # The social cards are drawn with the runner's Google Chrome (scripts/make-cards.py).
+      # REQUIRE_DOVES stops the deploy if the fonts are missing, rather than publishing in Georgia.
       - name: Build site
+        env:
+          DOVES_FONT_DIR: ${{ github.workspace }}/.licensed-fonts
+          REQUIRE_DOVES: "1"
         run: bash scripts/build-site.sh
 
       - name: Upload Pages artifact
