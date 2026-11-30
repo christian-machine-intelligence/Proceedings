@@ -50,7 +50,7 @@ Proceedings/
 ├── literature-review.md         # Pinned "Primer" — committed, hand-editable
 ├── CNAME                        # GitHub Pages custom domain
 ├── favicon.png, og-image.jpg    # Site assets
-├── assets/                      # The ICMI design: site.css, site.js, marks/, open-licence fonts/
+├── assets/                      # The ICMI design: site.css, site.js, field.js, marks/, open-licence fonts/
 ├── scripts/
 │   ├── build-site.sh            # Main build orchestrator
 │   ├── preview.sh               # Quick local preview (no LaTeX) on port 8787
@@ -104,7 +104,7 @@ Post-processing:
 
 ### Templates
 
-**`scripts/site-template.html`** — Pandoc HTML5 template for paper pages: the opening (number, title, byline and links, with the Institute's mark); the reading column; a contents rail built from the h2s; MathJax.
+**`scripts/site-template.html`** — Pandoc HTML5 template for paper pages: the opening (number, title, byline and links, beside a still tile of the woven cross); the reading column; a contents rail built from the h2s; MathJax.
 
 **`scripts/index-template.html`**, **`page-template.html`**, **`review-template.html`** — the list of papers, the standalone pages and the Primer. All share `partial-head.html`, `partial-masthead.html` and `partial-footer.html`.
 
@@ -114,8 +114,9 @@ Post-processing:
 
 The site follows the ICMI brand book (first edition, November 2026). Everything lives in `assets/`:
 - **`site.css`** — linen, thread and scarlet; the type scale at desktop and phone sizes; red only for the way-finding marks (the opening statement, section titles, paper numbers, ¶, the current link).
-- **`site.js`** — right-aligns columns of figures; builds the outline.
-- **`marks/`** — the Institute's mark and quarter marks, copied unchanged from the design kit; the openings and cards use the full mark (`mark-light.svg`).
+- **`field.js`** — the field of strokes and the woven cross, the same code as the Institute's website. Do not edit it here; copy it from the design kit when it changes.
+- **`site.js`** — loads the faces and then the field, drawn as a still (the finished cross, no motion); right-aligns columns of figures; builds the outline.
+- **`marks/`** — the Institute's mark and quarter marks, copied unchanged from the design kit; the social cards use the full mark (`mark-light.svg`).
 - **Fonts** — Doves Italic, Ysabeau Office (tables) and Paper Mono (code) are OFL and committed. **Doves Type (the roman) is licensed and must never be committed**: this repository is public. `assets/fonts/DovesType-*` is gitignored; the build copies the licensed files in from `DOVES_FONT_DIR`. The deploy reads them from the private repository `christian-machine-intelligence/icmi-fonts` (files `DovesType-Headline.woff2` and `DovesType-Text.woff2` at its root) with a read-only deploy key stored as the `ICMI_FONTS_DEPLOY_KEY` secret, and sets `REQUIRE_DOVES=1` so it fails rather than publish without them.
 - **Social cards** — `scripts/make-cards.py` draws a 1200×630 card for each page and each paper (`_site/cards/*.png`) with headless Chrome, from the site's own stylesheet, mark and fonts. They are made on every build, so a new paper gets its card automatically. Without Chrome the pages fall back to the committed `*-card.jpg` and `og-image.jpg`.
 
